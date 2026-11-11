@@ -623,6 +623,19 @@ html { scroll-padding-top: calc(var(--nav-h) + 8px); }
   font-size: 0.82rem; letter-spacing: 0.02em; color: var(--ink); text-align: right;
 }
 
+/* ---------- 官方资料下载 ---------- */
+.dl { margin-top: clamp(2.4rem, 5vh, 4rem); border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.dl__label { color: var(--ink-dim); margin-bottom: 0.6rem; }
+.dl__list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(1.4rem, 4vw, 3.6rem); }
+.dl__list a {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+  padding: 0.72rem 0; border-bottom: 1px solid var(--line-soft);
+  transition: color 0.25s var(--ease), padding-left 0.3s var(--ease);
+}
+.dl__list a:hover { color: var(--accent); padding-left: 0.4rem; }
+.dl__t { font-size: 0.9rem; }
+.dl__m { font-family: var(--f-mono); font-size: 0.62rem; letter-spacing: 0.1em; color: var(--ink-faint); flex: 0 0 auto; }
+
 /* ---------- 图集 ---------- */
 .gal {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -697,6 +710,7 @@ html { scroll-padding-top: calc(var(--nav-h) + 8px); }
   .laps { grid-template-columns: 1fr; }
   .cards { grid-template-columns: 1fr; }
   .stables { grid-template-columns: 1fr; }
+  .dl__list { grid-template-columns: 1fr; }
   .gal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gal__item, .gal__item:nth-child(1), .gal__item:nth-child(6) { grid-column: span 1; }
   .end__more { grid-template-columns: 1fr; }

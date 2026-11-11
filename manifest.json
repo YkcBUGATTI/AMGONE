@@ -1,0 +1,19 @@
+{
+  "name": "Mercedes-AMG ONE — HYPERCAR.SITE",
+  "short_name": "AMG ONE",
+  "description": "Mercedes-AMG ONE 非官方档案：F1 动力总成、1,063 hp、纽北 6:29.090。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060708",
+  "theme_color": "#060708",
+  "categories": ["automotive", "reference"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

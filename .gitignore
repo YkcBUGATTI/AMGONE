@@ -1,0 +1,7 @@
+# 原始素材与构建脚本不进部署仓库
+_src/
+_preview/
+*.pyc
+__pycache__/
+.DS_Store
+Thumbs.db

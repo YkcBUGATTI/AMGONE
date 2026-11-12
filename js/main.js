@@ -356,7 +356,14 @@
       btns.forEach(function (b, k) { b.classList.toggle('is-on', k === i); b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
       panels.forEach(function (p, k) { p.classList.toggle('is-on', k === i); });
     };
-    btns.forEach(function (b, i) { b.addEventListener('click', function () { set(i); }); });
+    var canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    btns.forEach(function (b, i) {
+      b.addEventListener('click', function () { set(i); });
+      if (canHover) {
+        b.addEventListener('mouseenter', function () { set(i); });
+        b.addEventListener('focus', function () { set(i); });
+      }
+    });
     set(0);
   })();
 
@@ -373,26 +380,124 @@
     };
     vp.addEventListener('scroll', sync, { passive: true });
     sync();
-    /* 鼠标拖拽横向拖动（触屏/触控板原生支持） */
-    var down = false, sx = 0, sl = 0, moved = false;
-    vp.addEventListener('pointerdown', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      down = true; moved = false; sx = e.clientX; sl = vp.scrollLeft;
-      vp.classList.add('is-dragging');
+    /* 鼠标滚轮 → 横向滚动（整个时间线区块都响应）；滚到两端后把滚动交还页面 */
+    var wheelBox = tl;
+    wheelBox.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      var max = vp.scrollWidth - vp.clientWidth;
+      if (max <= 0) return;
+      var next = vp.scrollLeft + e.deltaY;
+      if ((next <= 0 && e.deltaY < 0) || (next >= max && e.deltaY > 0)) return;
+      e.preventDefault();
+      vp.scrollLeft = next;
+    }, { passive: false });
+  })();
+
+  /* ---------------- 9. 左侧章节导轨 ---------------- */
+  (function () {
+    var rail = document.getElementById('rail');
+    if (!rail) return;
+    var secs = $$('section.chapter[id]');
+    if (!secs.length) return;
+    secs.forEach(function (sec) {
+      var no = sec.getAttribute('data-num') || '';
+      var nav = (sec.getAttribute('data-nav') || '').replace(/^\d+\s*·\s*/, '');
+      var a = document.createElement('a');
+      a.href = '#' + sec.id;
+      a.innerHTML = '<span class="rail__dot"></span>' +
+                    '<span class="rail__no mono">' + esc(no) + '</span>' +
+                    '<span class="rail__name">' + esc(nav) + '</span>';
+      rail.appendChild(a);
     });
-    window.addEventListener('pointermove', function (e) {
-      if (!down) return;
-      var dx = e.clientX - sx;
-      if (Math.abs(dx) > 4) moved = true;
-      vp.scrollLeft = sl - dx;
+    function esc(x) {
+      return String(x || '').replace(/[&<>"]/g, function (m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m];
+      });
+    }
+    var links = $$('a', rail);
+    var syncRail = function () {
+      var y = window.pageYOffset + window.innerHeight * 0.4;
+      var idx = 0;
+      secs.forEach(function (sec, i) { if (sec.offsetTop <= y) idx = i; });
+      links.forEach(function (a, i) { a.classList.toggle('is-on', i === idx); });
+    };
+    var heroGate = function () {
+      var hero = document.querySelector('.hero');
+      var past = hero ? window.pageYOffset > hero.offsetHeight * 0.75 : true;
+      rail.classList.toggle('is-vis', past);
+    };
+    window.addEventListener('scroll', function () { syncRail(); heroGate(); }, { passive: true });
+    syncRail();
+    heroGate();
+  })();
+
+  /* ---------------- 10. 图集灯箱 ---------------- */
+  (function () {
+    var lb = document.getElementById('lightbox');
+    if (!lb) return;
+    var img = document.getElementById('lbImg');
+    var cap = document.getElementById('lbCap');
+    var count = document.getElementById('lbCount');
+    var items = $$('.gal__item');
+    if (!items.length) return;
+    var photos = items.map(function (fig) {
+      var im = fig.querySelector('img');
+      var c = fig.querySelector('.fig__cap');
+      return { src: im.getAttribute('src'), alt: im.getAttribute('alt') || '', cap: c ? c.textContent.replace(/\s+/g, ' ').trim() : '' };
     });
-    window.addEventListener('pointerup', function () {
-      if (!down) return;
-      down = false;
-      vp.classList.remove('is-dragging');
-      if (moved) setTimeout(sync, 60);
+    var cur = 0, lastFocus = null;
+    var render = function () {
+      var p = photos[cur];
+      img.src = p.src;
+      img.alt = p.alt;
+      cap.textContent = p.cap;
+      count.textContent = String(cur + 1).padStart(2, '0') + ' / ' + String(photos.length).padStart(2, '0');
+    };
+    var open = function (i) {
+      cur = i;
+      lastFocus = document.activeElement;
+      render();
+      lb.hidden = false;
+      requestAnimationFrame(function () { lb.classList.add('is-open'); });
+      document.body.classList.add('is-locked');
+      $('.lb__close', lb).focus();
+    };
+    var close = function () {
+      lb.classList.remove('is-open');
+      document.body.classList.remove('is-locked');
+      setTimeout(function () { lb.hidden = true; }, 320);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    };
+    var step = function (d) {
+      cur = (cur + d + photos.length) % photos.length;
+      render();
+    };
+    items.forEach(function (fig, i) {
+      fig.setAttribute('role', 'button');
+      fig.setAttribute('tabindex', '0');
+      fig.addEventListener('click', function () { open(i); });
+      fig.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(i); }
+      });
+    });
+    $('.lb__close', lb).addEventListener('click', close);
+    $('.lb__nav--prev', lb).addEventListener('click', function () { step(-1); });
+    $('.lb__nav--next', lb).addEventListener('click', function () { step(1); });
+    lb.addEventListener('click', function (e) { if (e.target === lb) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowLeft') step(-1);
+      if (e.key === 'ArrowRight') step(1);
     });
   })();
+
+  /* ---------------- 11. 交错进场 ---------------- */
+  $$('.figrow, .cards, .gal, .statwall, .units').forEach(function (grid) {
+    Array.prototype.forEach.call(grid.children, function (child, i) {
+      if (child.style) child.style.transitionDelay = (i * 60) + 'ms';
+    });
+  });
 
   /* ---------------- 8. scroll listener & PWA ---------------- */
   window.addEventListener('scroll', onScroll, { passive: true });

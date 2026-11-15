@@ -367,30 +367,52 @@
     set(0);
   })();
 
-  /* ---------------- 7. timeline rail（原生横向滚动 + 进度） ---------------- */
+  /* ---------------- 7. timeline: 钉住 + 随页面滚动横移 ---------------- */
   (function () {
     var tl = document.getElementById('tl');
     if (!tl) return;
-    var vp = $('.tl__viewport', tl), track = $('.tl__track', tl), bar = document.getElementById('tlBar');
-    if (!vp || !track) return;
-    var sync = function () {
-      var max = vp.scrollWidth - vp.clientWidth;
-      var p = max > 0 ? vp.scrollLeft / max : 0;
-      if (bar) bar.style.width = Math.max(8, p * 100) + '%';
+    var pin = $('.tl__pin', tl);
+    var vp = $('.tl__viewport', tl);
+    var track = $('.tl__track', tl);
+    var bar = document.getElementById('tlBar');
+    if (!pin || !vp || !track) return;
+
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var navH = 64, dist = 0, enabled = false;
+
+    var readNavH = function () {
+      var v = getComputedStyle(document.documentElement).getPropertyValue('--nav-h').trim();
+      var n = parseFloat(v);
+      if (!isNaN(n)) navH = n;
     };
-    vp.addEventListener('scroll', sync, { passive: true });
-    sync();
-    /* 鼠标滚轮 → 横向滚动（整个时间线区块都响应）；滚到两端后把滚动交还页面 */
-    var wheelBox = tl;
-    wheelBox.addEventListener('wheel', function (e) {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      var max = vp.scrollWidth - vp.clientWidth;
-      if (max <= 0) return;
-      var next = vp.scrollLeft + e.deltaY;
-      if ((next <= 0 && e.deltaY < 0) || (next >= max && e.deltaY > 0)) return;
-      e.preventDefault();
-      vp.scrollLeft = next;
-    }, { passive: false });
+
+    var move = function () {
+      if (!enabled || dist <= 0) return;
+      var rect = tl.getBoundingClientRect();
+      var p = (navH - rect.top) / dist;
+      p = Math.min(Math.max(p, 0), 1);
+      track.style.transform = 'translate3d(' + (-p * dist).toFixed(1) + 'px,0,0)';
+      if (bar) bar.style.width = (8 + p * 92).toFixed(1) + '%';
+    };
+
+    var measure = function () {
+      enabled = window.innerWidth > 760 && !reduce;
+      if (!enabled) {
+        tl.style.height = '';
+        track.style.transform = '';
+        if (bar) bar.style.width = '8%';
+        return;
+      }
+      dist = Math.max(0, track.scrollWidth - vp.clientWidth);
+      var pinH = pin.clientHeight || (window.innerHeight - navH);
+      tl.style.height = (dist + pinH) + 'px';
+      move();
+    };
+
+    readNavH();
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', move, { passive: true });
   })();
 
   /* ---------------- 9. 左侧章节导轨 ---------------- */
@@ -451,7 +473,12 @@
       img.src = p.src;
       img.alt = p.alt;
       cap.textContent = p.cap;
-      count.textContent = String(cur + 1).padStart(2, '0') + ' / ' + String(photos.length).padStart(2, '0');
+      var visible = [];
+      items.forEach(function (it, i) { if (!it.hidden) visible.push(i); });
+      var total = visible.length || photos.length;
+      var pos = visible.indexOf(cur);
+      var idx = pos >= 0 ? pos + 1 : cur + 1;
+      count.textContent = String(idx).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
     };
     var open = function (i) {
       cur = i;
@@ -469,7 +496,12 @@
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     };
     var step = function (d) {
-      cur = (cur + d + photos.length) % photos.length;
+      var n = photos.length;
+      var i = cur;
+      for (var k = 0; k < n; k++) {
+        i = (i + d + n) % n;
+        if (!items[i].hidden) { cur = i; render(); return; }
+      }
       render();
     };
     items.forEach(function (fig, i) {
@@ -508,4 +540,170 @@
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });
   }
+})();
+
+/* ==========================================================================
+   v6 · 动效与交互：标题/图像进场、视差、导航收起、折叠卡片、圈速对比、图集筛选
+   ========================================================================== */
+(function () {
+  var doc = document;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var PLAIN = /[?&]plain=1/.test(location.search);
+  function $(s, r) { return (r || doc).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
+
+  /* ---------------- A. 纸面章节导航反色 ---------------- */
+  var nav = document.getElementById('nav');
+  var gauge = $('.gauge');
+  var papers = $$('.chapter--paper');
+  function navScroll() {
+    var y = window.pageYOffset || 0;
+    var navH = parseInt(getComputedStyle(doc.documentElement).getPropertyValue('--nav-h'), 10) || 64;
+    var probe = y + navH + 12;
+    var onPaper = papers.some(function (s) {
+      return s.offsetTop <= probe && s.offsetTop + s.offsetHeight > probe;
+    });
+    if (nav) nav.classList.toggle('is-paper', onPaper);
+    if (gauge) gauge.classList.toggle('is-paper', onPaper);
+  }
+
+  /* ---------------- E. 折叠卡片：技术数据 ---------------- */
+  var accs = $$('.acc');
+  var allBtn = $('[data-spec-all]');
+  function syncAll() {
+    if (!allBtn) return;
+    var allOpen = accs.length > 0 && accs.every(function (a) { return a.classList.contains('is-open'); });
+    allBtn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+    var t = $('[data-spec-all-t]', allBtn);
+    if (t) {
+      var openTxt = allBtn.getAttribute('data-t-open') || t.textContent;
+      var closeTxt = allBtn.getAttribute('data-t-close') || t.textContent;
+      t.textContent = allOpen ? closeTxt : openTxt;
+    }
+  }
+  accs.forEach(function (acc) {
+    var head = $('.acc__head', acc);
+    if (head) {
+      head.addEventListener('click', function () {
+        var open = acc.classList.toggle('is-open');
+        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        syncAll();
+      });
+    }
+  });
+  if (allBtn) {
+    allBtn.addEventListener('click', function () {
+      var openAll = allBtn.getAttribute('aria-expanded') !== 'true';
+      accs.forEach(function (acc) {
+        acc.classList.toggle('is-open', openAll);
+        var head = $('.acc__head', acc);
+        if (head) head.setAttribute('aria-expanded', openAll ? 'true' : 'false');
+      });
+      syncAll();
+    });
+  }
+
+  /* ---------------- F. 折叠列表：驾驶模式（悬停即展开） ---------------- */
+  var m2 = $('.m2');
+  if (m2) {
+    var mitems = $$('.m2__item', m2);
+    function openMode(item) {
+      mitems.forEach(function (it) {
+        var on = it === item;
+        it.classList.toggle('is-open', on);
+        var row = $('.m2__row', it);
+        var body = $('.m2__body', it);
+        if (row) row.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (body) body.setAttribute('aria-hidden', on ? 'false' : 'true');
+      });
+    }
+    mitems.forEach(function (it) {
+      var row = $('.m2__row', it);
+      if (!row) return;
+      it.addEventListener('mouseenter', function () { if (!REDUCED) openMode(it); });
+      row.addEventListener('click', function () { openMode(it); });
+      row.addEventListener('focus', function () { openMode(it); });
+    });
+  }
+
+  /* ---------------- G. 纽北双圈对比 ---------------- */
+  var lc = $('[data-lapcmp]');
+  if (lc) {
+    var lcards = $$('.lapcmp__card', lc);
+    var lrows = $$('.lapcmp__row', lc);
+    var deltaEl = $('[data-delta]', lc);
+    var secs = lcards.map(function (c) { return parseFloat(c.getAttribute('data-sec') || 'NaN'); });
+    function selectLap(i) {
+      lcards.forEach(function (c, k) {
+        c.classList.toggle('is-on', k === i);
+        c.setAttribute('aria-pressed', k === i ? 'true' : 'false');
+      });
+      lrows.forEach(function (r, k) { r.classList.toggle('is-on', k === i); });
+      if (deltaEl && lcards.length > 1) {
+        var ref = secs.filter(function (v, k) { return k !== i && isFinite(v); })[0];
+        var cur = secs[i];
+        if (isFinite(ref) && isFinite(cur)) {
+          var d = cur - ref;
+          var pct = Math.abs(d) / Math.max(cur, ref) * 100;
+          var sign = d <= 0 ? '−' : '+';
+          deltaEl.textContent = sign + Math.abs(d).toFixed(3) + ' s · ' + sign + pct.toFixed(2) + '%';
+        }
+      }
+    }
+    lcards.forEach(function (c, i) { c.addEventListener('click', function () { selectLap(i); }); });
+    if (lcards.length) selectLap(lcards.length - 1);
+  }
+
+  /* ---------------- H. 图集筛选与折叠 ---------------- */
+  var galbar = $('[data-galbar]');
+  if (galbar) {
+    var chips = $$('.galf', galbar);
+    var gitems = $$('.gal__item');
+    var gal = $('.gal');
+    var moreBtn = $('[data-gal-more]');
+    var LIMIT = 6;
+    var galState = { cat: 'all', expanded: false };
+    var renderGal = function () {
+      var shown = 0;
+      var total = 0;
+      gitems.forEach(function (it) {
+        var match = galState.cat === 'all' || it.getAttribute('data-cat') === galState.cat;
+        if (!match) { it.hidden = true; return; }
+        total++;
+        if (!galState.expanded && shown >= LIMIT) { it.hidden = true; return; }
+        it.hidden = false;
+        shown++;
+      });
+      if (gal) gal.classList.toggle('is-folded', !galState.expanded);
+      if (moreBtn) {
+        moreBtn.hidden = total <= LIMIT;
+        moreBtn.setAttribute('aria-expanded', galState.expanded ? 'true' : 'false');
+        var t = $('[data-gal-more-t]', moreBtn);
+        if (t) t.textContent = galState.expanded ? moreBtn.getAttribute('data-t-close') : moreBtn.getAttribute('data-t-open');
+      }
+    };
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        galState.cat = chip.getAttribute('data-cat') || 'all';
+        galState.expanded = false;
+        chips.forEach(function (c) {
+          var on = c === chip;
+          c.classList.toggle('is-on', on);
+          c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderGal();
+      });
+    });
+    if (moreBtn) {
+      moreBtn.addEventListener('click', function () {
+        galState.expanded = !galState.expanded;
+        renderGal();
+      });
+    }
+    renderGal();
+  }
+
+  /* ---------------- I. 滚动监听统一 ---------------- */
+  window.addEventListener('scroll', navScroll, { passive: true });
+  navScroll();
 })();

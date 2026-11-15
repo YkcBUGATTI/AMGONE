@@ -228,3 +228,8 @@ python fonts/verify_fonts.py           # 直到 PASS
 
 工具版本：fontTools 4.63.0 + brotli（`pyftsubset`）、Python 3.14。
 压缩格式：WOFF2（CFF 字体经 `--desubroutinize` 后由 brotli 压缩；等宽为 TTF 源）。
+
+## v7 追加（OFL-1.1）
+- Saira / Saira Condensed（Omnibus-Type，OFL-1.1）：英文标题与副题
+- JetBrains Mono（JetBrains，OFL-1.1）：遥测数字与标签
+

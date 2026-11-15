@@ -224,11 +224,11 @@
       var C = 1200, R = 560;
       var col = {
         line: 'rgba(255,255,255,0.14)',
-        lineOn: 'rgba(0,161,154,0.9)',
+        lineOn: 'rgba(0,229,192,0.95)',
         ink: 'rgba(238,240,242,0.92)',
         dim: 'rgba(154,160,166,0.78)',
-        accent: '#00a19a',
-        box: 'rgba(10,12,14,0.55)'
+        accent: '#00e5c0',
+        box: 'rgba(16,20,27,0.85)'
       };
 
       /* 连接线 */
@@ -267,15 +267,18 @@
       for (var i = 0; i < NODES.length; i++) {
         var nd = NODES[i], bb = box(nd);
         ctx.fillStyle = col.box;
-        ctx.fillRect(bb.x, bb.y, bb.w, bb.h);
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(bb.x, bb.y, bb.w, bb.h);
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bb.x, bb.y, bb.w, bb.h, 4);
+        else ctx.rect(bb.x, bb.y, bb.w, bb.h);
+        ctx.fill();
+        ctx.stroke();
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = col.ink;
-        ctx.font = '700 19px "MB Corpo S Title", Arial, sans-serif';
+        ctx.font = '700 17px "JetBrains Mono", monospace';
         ctx.fillText(nd.label, bb.x + 14, bb.y + 30);
         ctx.fillStyle = col.dim;
         ctx.font = '400 12px "MB Corpo S Text", Arial, sans-serif';

@@ -1,0 +1,45 @@
+/* ==========================================================================
+   Mercedes-AMG ONE · V2 Silver Arrow Darkroom Monolith Tokens
+   Unified Typography: MB Corpo S Text (400 / 700) + Harmonized Chinese Stack
+   98% Monochrome Obsidian (#000000 / #FFFFFF) · 2% Silk Petronas (#26B5AC)
+   ========================================================================== */
+
+@font-face {
+  font-family: 'MB Corpo S Text';
+  src: url('../fonts/mbcorpo-text-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'MB Corpo S Text';
+  src: url('../fonts/mbcorpo-text-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #000000;
+  --bg-elev: #0A0C0E;
+  --ink: #FFFFFF;
+  --ink-dim: rgba(255, 255, 255, 0.66);
+  --ink-muted: rgba(255, 255, 255, 0.42);
+  --line: rgba(255, 255, 255, 0.11);
+  --line-strong: rgba(255, 255, 255, 0.30);
+
+  --petronas: #26B5AC;
+  --copper: #C88A56;
+
+  --font-display: 'MB Corpo S Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-body: 'MB Corpo S Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-label: 'MB Corpo S Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+
+  --wrap-max: 1320px;
+  --gutter: clamp(20px, 5vw, 80px);
+  --header-h: 64px;
+
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sharp: cubic-bezier(0.16, 1, 0.3, 1);
+}
